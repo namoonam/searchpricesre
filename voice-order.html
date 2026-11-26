@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🎤 สรุปรายการสั่งของจากเสียง — SRE Wire Shop</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
+<style>
+:root{--bg:#0f1419;--surface:#1a2129;--surface2:#232c36;--border:#2f3a46;--text:#e6edf3;--dim:#8b98a5;--accent:#f5a623;--green:#2ecc71;--red:#ff4d6d;--blue:#4aa3ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Sarabun',sans-serif;font-size:15px}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+h1{font-size:20px;margin:0;color:var(--accent)}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:9px;padding:8px 14px;font-size:14px;background:var(--surface2);color:var(--text)}
+button:hover{filter:brightness(1.15)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.top{display:grid;grid-template-columns:260px 1fr;gap:14px;margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px}
+#micBtn{width:100%;height:150px;border-radius:14px;font-size:22px;font-weight:700;background:#2a3440;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:3px solid var(--border)}
+#micBtn .ico{font-size:52px;line-height:1}
+#micBtn.on{background:#4a1520;border-color:var(--red);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,77,109,.5)}50%{box-shadow:0 0 0 14px rgba(255,77,109,0)}}
+.status{margin-top:10px;font-size:13px;color:var(--dim);min-height:20px}
+.status b{color:var(--accent)}
+.lbl{font-size:13px;color:var(--dim);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+#transcript{height:110px;overflow-y:auto;background:var(--bg);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.6;white-space:pre-wrap}
+#transcript .interim{color:var(--dim);font-style:italic}
+#transcript .pend{color:var(--accent)}
+.row-in{display:flex;gap:8px;margin-top:8px}
+.row-in input{flex:1}
+input,select{font-family:inherit;font-size:14px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 9px}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--dim);text-align:left;padding:8px 6px;border-bottom:1px solid var(--border);font-weight:600}
+td{padding:7px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+td.num,th.num{text-align:right;font-family:'IBM Plex Mono',monospace}
+tr.flash td{animation:flash 2.2s ease-out}
+@keyframes flash{0%{background:rgba(245,166,35,.45)}100%{background:transparent}}
+.said{font-weight:600}
+.said input{width:100%;font-weight:600}
+.qty input{width:70px;text-align:right}
+.unit input{width:64px}
+.match select{width:100%;max-width:380px}
+.match .code{font-size:11px;color:var(--dim);font-family:'IBM Plex Mono',monospace}
+.nomatch{color:var(--red);font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin-left:6px;background:#3b2f12;color:var(--accent)}
+.del{background:transparent;color:var(--red);font-size:16px;padding:4px 8px}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:10px}
+.total{font-size:20px;font-weight:700}
+.total span{color:var(--green);font-family:'IBM Plex Mono',monospace}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn-acc{background:var(--accent);color:#111;font-weight:700}
+.btn-red{background:#4a1520;color:#ffb3c1}
+.empty{color:var(--dim);text-align:center;padding:30px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;width:520px;max-width:94vw}
+.modal h3{margin:0 0 12px;color:var(--accent)}
+.modal label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+.modal input,.modal select{width:100%}
+.modal .hint{font-size:12px;color:var(--dim);margin-top:4px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--border);padding:10px 18px;border-radius:10px;display:none;z-index:60}
+@media(max-width:760px){.top{grid-template-columns:1fr}}
+@media print{
+  body{background:#fff;color:#000}
+  header,.top,.acts,.del,.noprint{display:none!important}
+  .card{border:none;padding:0;background:#fff}
+  input,select{border:none;background:#fff;color:#000;padding:0}
+  .print-title{display:block!important}
+}
+.print-title{display:none;font-size:18px;font-weight:700;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎤 สรุปรายการสั่งของจากการพูดคุย</h1>
+    <button onclick="openSettings()">⚙ ตั้งค่า</button>
+  </header>
+
+  <div class="top">
+    <div class="card">
+      <button id="micBtn" onclick="toggleMic()"><span class="ico">🎤</span><span id="micTxt">เปิดไมค์</span></button>
+      <div class="status" id="status">พร้อมใช้งาน</div>
+    </div>
+    <div class="card">
+      <div class="lbl"><span>ข้อความที่ได้ยิน</span><button onclick="clearTranscript()" style="padding:3px 10px;font-size:12px">ล้างข้อความ</button></div>
+      <div id="transcript"></div>
+      <div class="row-in">
+        <input id="manualIn" placeholder="หรือพิมพ์เอง เช่น เอาสาย VAF 2x2.5 สองม้วน, เบรกเกอร์ 32A เพิ่มอีก 1" onkeydown="if(event.key==='Enter')sendManual()">
+        <button onclick="sendManual()">ส่ง</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="print-title">รายการสั่งของ — <span id="printDate"></span></div>
+    <table>
+      <thead><tr>
+        <th style="width:34px">#</th>
+        <th>รายการที่พูด</th>
+        <th class="num" style="width:84px">จำนวน</th>
+        <th style="width:74px">หน่วย</th>
+        <th>สินค้าในร้าน</th>
+        <th class="num" style="width:100px">ราคา <select id="priceSel" onchange="setPriceType(this.value)" class="noprint" style="padding:2px 4px;font-size:12px"><option value="p1">@1</option><option value="p2">@2</option></select></th>
+        <th class="num" style="width:110px">รวม</th>
+        <th style="width:40px"></th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="foot">
+      <div class="total">รวมทั้งหมด <span id="grand">0.00</span> บาท</div>
+      <div class="acts">
+        <button onclick="processNow()">⚡ สรุปตอนนี้</button>
+        <button onclick="copyText()">📋 คัดลอก</button>
+        <button onclick="window.print()">🖨 พิมพ์</button>
+        <button class="btn-red" onclick="clearAll()">🗑 ล้างรายการ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="setBg">
+  <div class="modal">
+    <h3>⚙ ตั้งค่า</h3>
+    <label>วิธีเรียก AI</label>
+    <select id="sMode" onchange="syncSetUI()">
+      <option value="worker">ผ่าน Cloudflare Worker (แนะนำ)</option>
+      <option value="direct">เรียก Gemini ตรง (ใส่ API key ในเครื่องนี้)</option>
+    </select>
+    <div id="sWorkerBox">
+      <label>Worker URL</label>
+      <input id="sWorker" placeholder="https://sre-voice.namp1417.workers.dev">
+    </div>
+    <div id="sKeyBox">
+      <label>Gemini API key</label>
+      <input id="sKey" type="password">
+      <div class="hint">เก็บไว้ใน localStorage ของเครื่องนี้เท่านั้น</div>
+    </div>
+    <label>โมเดล</label>
+    <input id="sModel" placeholder="gemini-3.6-flash">
+    <label>ไฟล์รายการสินค้า (products_data.json)</label>
+    <input id="sProducts">
+    <div class="hint">เว้นว่าง = ใช้ products_data.json ที่อยู่โฟลเดอร์เดียวกับหน้านี้ หรือจาก GitHub searchpricesre</div>
+    <label>สรุปอัตโนมัติหลังเงียบ (วินาที)</label>
+    <input id="sDelay" type="number" min="0.5" step="0.5">
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button onclick="closeSettings()">ยกเลิก</button>
+      <button class="btn-acc" onclick="saveSettings()">บันทึก</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+console.log('voice-order v3 (2026-11-26)');
+/* ===== settings / state ===== */
+var LS_SET='vo_settings', LS_ITEMS='vo_items', LS_TR='vo_transcript';
+var DEF_PRODUCTS=['products_data.json','https://raw.githubusercontent.com/namoonam/searchpricesre/main/products_data.json'];
+var S=Object.assign({mode:'worker',worker:'',key:'',model:'gemini-3.6-flash',products:'',delay:2,priceType:'p1'},_ls(LS_SET,{}));
+if(/bold-wildflower/.test(S.worker||'')) S.worker=''; // v3: ใช้ Worker แยก
+var items=_ls(LS_ITEMS,[]);           // {id,said,qty,unit,search,pid,flash}
+var transcriptLog=_ls(LS_TR,'');
+var pending='';                        // final text not yet sent to AI
+var busy=false, timer=null;
+var products=[], prodById={}, fuse=null;
+function _ls(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function _lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function saveState(){_lsSet(LS_ITEMS,items.map(function(i){var c=Object.assign({},i);delete c.flash;return c}));_lsSet(LS_TR,transcriptLog)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(n){return (Number(n)||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none'},2200)}
+function setStatus(h){document.getElementById('status').innerHTML=h}
+
+/* ===== products ===== */
+function norm(s){return String(s||'').toLowerCase().replace(/[×*]/g,'x').replace(/\s+/g,'')}
+async function loadProducts(){
+  var urls=S.products?[S.products]:DEF_PRODUCTS;
+  for(var i=0;i<urls.length;i++){
+    try{
+      var r=await fetch(urls[i],{cache:'no-store'}); if(!r.ok) continue;
+      var d=await r.json(); if(!Array.isArray(d)||!d.length) continue;
+      products=d.map(function(p){return {id:String(p.id||p.barcode||''),name:p.name||'',p1:+p.p1||0,p2:+p.p2||0,_n:norm(p.name)}});
+      prodById={}; products.forEach(function(p){prodById[p.id]=p});
+      fuse=window.Fuse?new Fuse(products,{keys:['name'],threshold:0.45,ignoreLocation:true}):null;
+      setStatus('พร้อมใช้งาน · โหลดสินค้า <b>'+products.length+'</b> รายการ');
+      items.forEach(function(it){if(!it.pid) it.pid=bestMatch(it)});
+      render(); return;
+    }catch(e){}
+  }
+  setStatus('⚠ โหลดรายการสินค้าไม่ได้ (จับคู่สินค้าจะไม่ทำงาน) — ตรวจที่ ⚙ ตั้งค่า');
+}
+function candidates(it,limit){
+  if(!products.length) return [];
+  var q=(it.search||it.said||'').trim(); if(!q) return [];
+  var toks=q.toLowerCase().replace(/[×*]/g,'x').split(/[\s,]+/).filter(function(t){return t.length>0}).map(norm);
+  var scored=[];
+  products.forEach(function(p){
+    var s=0; toks.forEach(function(t){ if(p._n.indexOf(t)>=0) s+= (t.length>=3?2:1) + (/\d/.test(t)?1:0); });
+    if(s>0) scored.push({p:p,s:s - p._n.length/400});
+  });
+  scored.sort(function(a,b){return b.s-a.s});
+  var out=scored.slice(0,limit).map(function(x){return x.p});
+  if(out.length<limit && fuse){
+    fuse.search(q,{limit:limit}).forEach(function(r){ if(out.indexOf(r.item)<0 && out.length<limit) out.push(r.item) });
+  }
+  return out;
+}
+function bestMatch(it){var c=candidates(it,1);return c.length?c[0].id:''}
+
+/* ===== render ===== */
+function render(){
+  var tb=document.getElementById('tbody');
+  if(!items.length){tb.innerHTML='<tr><td colspan="8" class="empty">ยังไม่มีรายการ — กดเปิดไมค์แล้วพูดได้เลย</td></tr>';updateGrand();return}
+  var pt=S.priceType;
+  tb.innerHTML=items.map(function(it,i){
+    var cands=candidates(it,8), p=prodById[it.pid];
+    if(p && cands.indexOf(p)<0) cands.unshift(p);
+    var opts='<option value="">— ไม่จับคู่ —</option>'+cands.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===it.pid?' selected':'')+'>'+esc(c.name)+'</option>'}).join('');
+    var price=p?p[pt]:0, line=price*(+it.qty||0);
+    return '<tr data-i="'+i+'"'+(it.flash?' class="flash"':'')+'>'+
+      '<td>'+(i+1)+'</td>'+
+      '<td class="said"><input value="'+esc(it.said)+'" onchange="editSaid('+i+',this.value)">'+(it.flash==='upd'?'<span class="tag noprint">แก้ไขแล้ว</span>':'')+'</td>'+
+      '<td class="num qty"><input type="number" min="0" step="any" value="'+esc(it.qty)+'" oninput="editQty('+i+',this.value)"></td>'+
+      '<td class="unit"><input value="'+esc(it.unit||'')+'" onchange="editUnit('+i+',this.value)"></td>'+
+      '<td class="match">'+(products.length?'<select onchange="editPid('+i+',this.value)">'+opts+'</select>'+(p?'<div class="code">'+esc(p.id)+'</div>':''):'<span class="nomatch">ไม่มีข้อมูลสินค้า</span>')+'</td>'+
+      '<td class="num">'+(p?fmt(price):'-')+'</td>'+
+      '<td class="num" id="lt'+i+'">'+(p?fmt(line):'-')+'</td>'+
+      '<td><button class="del" title="ลบ" onclick="delItem('+i+')">✕</button></td></tr>';
+  }).join('');
+  items.forEach(function(it){delete it.flash});
+  updateGrand();
+}
+function updateGrand(){
+  var g=0; items.forEach(function(it){var p=prodById[it.pid]; if(p) g+=p[S.priceType]*(+it.qty||0)});
+  document.getElementById('grand').textContent=fmt(g);
+}
+function editSaid(i,v){items[i].said=v;items[i].search=v;items[i].pidManual=false;items[i].pid=bestMatch(items[i]);saveState();render()}
+function editQty(i,v){items[i].qty=v===''?0:+v;saveState();var p=prodById[items[i].pid];var c=document.getElementById('lt'+i);if(c&&p)c.textContent=fmt(p[S.priceType]*(+items[i].qty||0));updateGrand()}
+function editUnit(i,v){items[i].unit=v;saveState()}
+function editPid(i,v){items[i].pid=v;items[i].pidManual=true;saveState();render()}
+function delItem(i){items.splice(i,1);saveState();render()}
+function setPriceType(v){S.priceType=v;_lsSet(LS_SET,S);render()}
+function clearAll(){if(!items.length)return;if(!confirm('ล้างรายการทั้งหมด?'))return;items=[];saveState();render()}
+function clearTranscript(){transcriptLog='';pending='';saveState();drawTranscript('')}
+
+/* ===== transcript ===== */
+function drawTranscript(interim){
+  var el=document.getElementById('transcript');
+  el.innerHTML=esc(transcriptLog)+(pending?'<span class="pend">'+esc(pending)+'</span>':'')+(interim?'<span class="interim"> '+esc(interim)+'</span>':'');
+  el.scrollTop=el.scrollHeight;
+}
+function addFinal(text){
+  text=text.trim(); if(!text) return;
+  pending+=(pending?' ':'')+text;
+  drawTranscript('');
+  schedule();
+}
+function schedule(){clearTimeout(timer);timer=setTimeout(processNow,Math.max(0.5,+S.delay||2)*1000)}
+function sendManual(){var el=document.getElementById('manualIn');if(!el.value.trim())return;addFinal(el.value);el.value='';processNow()}
+
+/* ===== speech ===== */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, micOn=false;
+function toggleMic(){micOn?stopMic():startMic()}
+function startMic(){
+  if(!SR){alert('เบราว์เซอร์นี้ไม่รองรับการแปลงเสียง กรุณาใช้ Google Chrome หรือ Microsoft Edge');return}
+  rec=new SR(); rec.lang='th-TH'; rec.continuous=true; rec.interimResults=true;
+  rec.onresult=function(e){
+    var interim='';
+    for(var i=e.resultIndex;i<e.results.length;i++){
+      var r=e.results[i];
+      if(r.isFinal) addFinal(r[0].transcript); else interim+=r[0].transcript;
+    }
+    if(interim){clearTimeout(timer);drawTranscript(interim)}
+  };
+  rec.onerror=function(e){
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopMic();alert('ไม่ได้รับอนุญาตให้ใช้ไมค์ — กดอนุญาตที่แถบที่อยู่ของเบราว์เซอร์');}
+    else if(e.error==='network'){setStatus('⚠ แปลงเสียงต้องใช้อินเทอร์เน็ต')}
+  };
+  rec.onend=function(){ if(micOn){ try{rec.start()}catch(e){} } };
+  try{rec.start()}catch(e){}
+  micOn=true; uiMic();
+}
+function stopMic(){
+  micOn=false; try{rec&&rec.stop()}catch(e){} uiMic();
+  setTimeout(function(){ if(pending) processNow() },600);
+}
+function uiMic(){
+  var b=document.getElementById('micBtn');
+  b.classList.toggle('on',micOn);
+  b.querySelector('.ico').textContent=micOn?'⏹':'🎤';
+  document.getElementById('micTxt').textContent=micOn?'กำลังฟัง… กดเพื่อปิด':'เปิดไมค์';
+  if(micOn) setStatus('🔴 กำลังฟัง…');
+  else if(!busy) setStatus('ปิดไมค์แล้ว');
+}
+
+/* ===== AI ===== */
+var SYS='คุณเป็นผู้ช่วยร้านขายอุปกรณ์ไฟฟ้า "สัมฤทธิ์การไฟฟ้า" หน้าที่คือสรุปรายการสั่งของจากบทสนทนาภาษาไทย (ข้อความมาจากการแปลงเสียง อาจสะกดผิด/มีคำฟุ่มเฟือย)\n'+
+'จะได้รับ: (1) รายการปัจจุบันเป็น JSON (2) ข้อความที่พูดเพิ่มล่าสุด\n'+
+'ให้คืน "รายการทั้งหมดหลังอัปเดต" เป็น JSON เท่านั้น รูปแบบ {"items":[{"id":"...","said":"...","qty":0,"unit":"...","search":"..."}]}\n'+
+'กฎ:\n'+
+'- id: รายการเดิมให้คง id เดิมเสมอ, รายการใหม่ให้ id เป็น ""\n'+
+'- ถ้าพูดถึงของที่มีอยู่แล้ว (สเปก/ขนาดเดียวกัน) ห้ามเพิ่มบรรทัดใหม่ ให้แก้ที่บรรทัดเดิม\n'+
+'  * "เพิ่มอีก / เอาอีก / อีก N" = บวกจำนวนเพิ่ม\n'+
+'  * "เปลี่ยนเป็น / แก้เป็น / เอาแค่ / รวมเป็น" = แทนที่จำนวน\n'+
+'  * พูดชื่อของเดิมพร้อมจำนวนเฉยๆ โดยไม่มีคำบอก ให้ถือว่าเป็นการยืนยัน/แก้จำนวน (แทนที่)\n'+
+'  * "ไม่เอา / ยกเลิก / ตัดออก" = ลบบรรทัดนั้นออก\n'+
+'  * ถ้าเปลี่ยนสเปก (เช่น 2.5 เป็น 4) ให้แก้ข้อความ said/search ในบรรทัดเดิม\n'+
+'- said: ชื่อของแบบสั้นกระชับ อ่านง่าย เช่น "สายไฟ VAF 2x2.5", "เบรกเกอร์ 32A"\n'+
+'- qty: ตัวเลข (แปลงคำไทย เช่น สองม้วน=2, โหล=12, ครึ่ง=0.5) ถ้าไม่ได้บอกจำนวนให้ใส่ 1\n'+
+'- unit: หน่วยที่พูด เช่น ม้วน ตัว อัน เมตร กล่อง ถ้าไม่บอกให้เว้นว่าง\n'+
+'- search: คำค้นสำหรับหาในรายชื่อสินค้าร้าน ใช้คำสำคัญ ชนิด รุ่น ขนาด ยี่ห้อ คั่นด้วยเว้นวรรค เช่น "สายไฟ VAF 2x2.5" "เบรกเกอร์ 32A" "ปลั๊ก 3 ช่อง"\n'+
+'- ข้อความที่ไม่เกี่ยวกับการสั่งของ (ทักทาย คุยเล่น ถามราคา) ให้ข้าม ไม่ต้องสร้างรายการ\n'+
+'- เรียงลำดับตามรายการเดิม รายการใหม่ต่อท้าย';
+async function callAI(prompt){
+  var body={contents:[{role:'user',parts:[{text:prompt}]}],systemInstruction:{parts:[{text:SYS}]},generationConfig:{temperature:0.1,responseMimeType:'application/json'}};
+  var url, init;
+  if(S.mode==='direct'){
+    if(!S.key) throw new Error('ยังไม่ได้ใส่ Gemini API key');
+    url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(S.model)+':generateContent?key='+encodeURIComponent(S.key);
+    init={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  }else{
+    if(!S.worker) throw new Error('ยังไม่ได้ใส่ Worker URL (⚙ ตั้งค่า)');
+    url=S.worker;
+    init={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:S.model,system:SYS,text:prompt})};
+  }
+  var r=await fetch(url,init);
+  var txt=await r.text();
+  if(!r.ok){var em=txt;try{em=JSON.parse(txt).error||txt}catch(e){}throw new Error('HTTP '+r.status+' '+String(em).slice(0,160))}
+  return extractJSON(txt);
+}
+function extractJSON(txt){
+  var o=null; try{o=JSON.parse(txt)}catch(e){}
+  if(o && o.items) return o;
+  var t=null;
+  if(o){
+    try{t=o.candidates[0].content.parts.map(function(p){return p.text||''}).join('')}catch(e){}
+    if(t==null) t=o.text||o.result||o.output||o.response||(o.data&&o.data.text)||null;
+  }
+  if(t==null) t=txt;
+  t=String(t).replace(/```json|```/g,'');
+  var a=t.indexOf('{'), b=t.lastIndexOf('}');
+  if(a<0||b<a) throw new Error('AI ไม่ได้ส่ง JSON กลับมา');
+  return JSON.parse(t.slice(a,b+1));
+}
+async function processNow(){
+  clearTimeout(timer);
+  if(busy){schedule();return}
+  var text=pending.trim(); if(!text) return;
+  busy=true; setStatus('⏳ กำลังสรุปรายการ…');
+  var sent=pending; pending='';
+  transcriptLog+=(transcriptLog?'\n':'')+sent; saveState(); drawTranscript('');
+  var cur=items.map(function(it){return {id:it.id,said:it.said,qty:+it.qty||0,unit:it.unit||'',search:it.search||''}});
+  try{
+    var res=await callAI('รายการปัจจุบัน:\n'+JSON.stringify({items:cur})+'\n\nข้อความที่พูดล่าสุด:\n"'+sent+'"');
+    applyResult(res.items||[]);
+    setStatus(micOn?'🔴 กำลังฟัง… (อัปเดตแล้ว)':'✅ อัปเดตรายการแล้ว');
+  }catch(e){
+    pending=sent+(pending?' '+pending:'');
+    transcriptLog=transcriptLog.slice(0,Math.max(0,transcriptLog.length-sent.length)).replace(/\n$/,'');
+    saveState(); drawTranscript('');
+    setStatus('⚠ สรุปไม่สำเร็จ: '+esc(e.message)+' — กด ⚡ สรุปตอนนี้ เพื่อลองใหม่');
+  }
+  busy=false;
+  if(pending) schedule();
+}
+function applyResult(list){
+  var old={}; items.forEach(function(it){old[it.id]=it});
+  var next=[];
+  list.forEach(function(n){
+    if(!n||!n.said) return;
+    var o=n.id&&old[n.id];
+    var it={id:o?o.id:('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),said:String(n.said),qty:+n.qty||0,unit:n.unit||'',search:n.search||n.said};
+    if(o){
+      var changed=(o.said!==it.said)||(+o.qty!==it.qty)||((o.unit||'')!==it.unit);
+      it.pid=(o.pidManual && o.said===it.said)?o.pid:'';
+      it.pidManual=!!(o.pidManual && o.said===it.said);
+      if(changed) it.flash='upd';
+    }else it.flash='new';
+    if(!it.pid) it.pid=bestMatch(it);
+    next.push(it);
+  });
+  items=next; saveState(); render();
+}
+
+/* ===== export ===== */
+function copyText(){
+  if(!items.length){toast('ยังไม่มีรายการ');return}
+  var g=0;
+  var lines=items.map(function(it,i){
+    var p=prodById[it.pid], s=(i+1)+'. '+(p?p.name:it.said)+' x '+it.qty+(it.unit?' '+it.unit:'');
+    if(p){var l=p[S.priceType]*(+it.qty||0);g+=l;s+=' = '+fmt(l)}
+    return s;
+  });
+  if(g) lines.push('รวม '+fmt(g)+' บาท');
+  var t=lines.join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('คัดลอกแล้ว')}).catch(function(){prompt('คัดลอกข้อความนี้',t)});
+}
+window.addEventListener('beforeprint',function(){document.getElementById('printDate').textContent=new Date().toLocaleString('th-TH')});
+
+/* ===== settings UI ===== */
+function openSettings(){
+  document.getElementById('sMode').value=S.mode;document.getElementById('sWorker').value=S.worker;
+  document.getElementById('sKey').value=S.key;document.getElementById('sModel').value=S.model;
+  document.getElementById('sProducts').value=S.products;document.getElementById('sDelay').value=S.delay;
+  syncSetUI();document.getElementById('setBg').style.display='flex';
+}
+function syncSetUI(){var d=document.getElementById('sMode').value==='direct';document.getElementById('sKeyBox').style.display=d?'':'none';document.getElementById('sWorkerBox').style.display=d?'none':''}
+function closeSettings(){document.getElementById('setBg').style.display='none'}
+function saveSettings(){
+  var oldP=S.products;
+  S.mode=document.getElementById('sMode').value;S.worker=document.getElementById('sWorker').value.trim();
+  S.key=document.getElementById('sKey').value.trim();S.model=document.getElementById('sModel').value.trim()||'gemini-3.6-flash';
+  S.products=document.getElementById('sProducts').value.trim();S.delay=+document.getElementById('sDelay').value||2;
+  _lsSet(LS_SET,S);closeSettings();toast('บันทึกแล้ว');
+  if(S.products!==oldP) loadProducts();
+}
+
+/* ===== init ===== */
+document.getElementById('priceSel').value=S.priceType;
+drawTranscript('');render();loadProducts();
+if(!SR) setStatus('⚠ เบราว์เซอร์นี้ไม่รองรับไมค์ — ใช้ Chrome หรือ Edge');
+</script>
+</body>
+</html>
